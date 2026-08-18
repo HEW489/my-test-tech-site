@@ -1,0 +1,41 @@
+model:
+  provider: openai
+  name: gpt-4o
+  temperature: 0.7
+  max_tokens: 4096
+
+endpoint:
+  url: https://api.openai.com/v1/chat/completions
+  api_key: ""
+  timeout: 60
+  max_retries: 3
+
+output:
+  formats:
+    - markdown
+    - word
+    - pdf
+  directory: ./output
+
+book:
+  title: "软考教材"
+  author: "AI Generated"
+  version: "1.0.0"
+  chapters: []
+
+checkpoint:
+  enabled: true
+  directory: ./checkpoint
+  interval: 10
+
+paths:
+  generator: ./generator
+  config: ./config
+  template: ./template
+  prompt: ./prompt
+  books: ./books
+
+logging:
+  level: INFO
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+  file: ./output/app.log
