@@ -1,7 +1,9 @@
 from pathlib import Path
 
+from docx import Document
+
 from config import load_config
-from generator.pdf import PDFGenerator
+from generator.pdf import PDFGenerator, inline_to_pdf
 from generator.word import WordGenerator
 
 
@@ -39,3 +41,48 @@ def test_word_save_splits_paragraphs(tmp_path: Path):
     path = word.save()
     assert path.exists()
     assert path.stat().st_size > 0
+
+
+def test_inline_to_pdf_wraps_styles():
+    markup = inline_to_pdf("A **B** C")
+    assert "<b>B</b>" in markup
+    assert "A " in markup
+
+
+def test_word_renders_markdown_structure(tmp_path: Path):
+    markdown = """
+# 操作系统
+
+进程是**资源分配**的基本单位。
+
+- 进程
+- 线程
+
+```python
+print(1)
+```
+""".strip()
+    word = WordGenerator(_config(tmp_path))
+    word.add_markdown(markdown, chapter_title="操作系统")
+    path = word.save()
+    doc = Document(path)
+    texts = [paragraph.text for paragraph in doc.paragraphs]
+    heading1 = [p.text for p in doc.paragraphs if p.style.name == "Heading 1"]
+    bullets = [p.text for p in doc.paragraphs if p.style.name == "List Bullet"]
+    assert heading1.count("操作系统") == 1
+    assert any("资源分配" in text for text in texts)
+    assert "进程" in bullets
+    assert "线程" in bullets
+    assert any("print(1)" in text for text in texts)
+
+
+def test_pdf_renders_markdown(tmp_path: Path):
+    pdf = PDFGenerator(_config(tmp_path))
+    pdf.add_markdown(
+        "# 操作系统\n\n这是**重点**。\n\n- A\n- B\n\n```\nx = 1\n```",
+        chapter_title="操作系统",
+    )
+    path = pdf.save()
+    assert path.exists()
+    assert path.stat().st_size > 0
+

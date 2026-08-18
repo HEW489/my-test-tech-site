@@ -39,6 +39,12 @@ def parse_args(argv=None):
         default=[],
         help="要生成的章节标题，可重复传入",
     )
+    parser.add_argument(
+        "--limit",
+        type=int,
+        default=None,
+        help="只生成前 N 章，适合先试跑一章",
+    )
     return parser.parse_args(argv)
 
 
@@ -55,6 +61,8 @@ def main(argv=None):
 
     generator = BookGenerator(config)
     chapters = args.chapters or list(config.book.chapters)
+    if args.limit is not None:
+        chapters = chapters[: args.limit]
     for title in chapters:
         generator.add_chapter(title)
 

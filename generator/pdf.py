@@ -3,11 +3,21 @@ from xml.sax.saxutils import escape
 
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, PageBreak
+from reportlab.lib.colors import HexColor
+from reportlab.platypus import (
+    SimpleDocTemplate,
+    Paragraph,
+    Spacer,
+    PageBreak,
+    Preformatted,
+    HRFlowable,
+)
 from reportlab.lib.enums import TA_CENTER, TA_LEFT
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 import os
+
+from generator.mdblocks import drop_duplicate_heading, parse_inline, parse_markdown
 
 
 FONT_CANDIDATES = {
@@ -44,6 +54,21 @@ FONT_SEARCH_DIRS = [
 
 def to_pdf_markup(text: str) -> str:
     return escape(text or "").replace("\n", "<br/>")
+
+
+def inline_to_pdf(text: str) -> str:
+    parts = []
+    for span in parse_inline(text or ""):
+        escaped = escape(span.text)
+        if span.kind == "bold":
+            parts.append(f"<b>{escaped}</b>")
+        elif span.kind == "italic":
+            parts.append(f"<i>{escaped}</i>")
+        elif span.kind == "code":
+            parts.append(escaped)
+        else:
+            parts.append(escaped.replace("\n", "<br/>"))
+    return "".join(parts)
 
 
 class PDFGenerator:
@@ -108,6 +133,15 @@ class PDFGenerator:
                 spaceBefore=8,
                 spaceAfter=6,
             ),
+            "h3": ParagraphStyle(
+                "BookHeading3",
+                fontName=self.heading_font,
+                fontSize=12,
+                leading=18,
+                alignment=TA_LEFT,
+                spaceBefore=6,
+                spaceAfter=4,
+            ),
             "body": ParagraphStyle(
                 "BookBody",
                 fontName=self.body_font,
@@ -115,6 +149,34 @@ class PDFGenerator:
                 leading=18,
                 alignment=TA_LEFT,
                 firstLineIndent=22,
+            ),
+            "list": ParagraphStyle(
+                "BookList",
+                fontName=self.body_font,
+                fontSize=11,
+                leading=18,
+                alignment=TA_LEFT,
+                leftIndent=18,
+                firstLineIndent=0,
+                spaceAfter=2,
+            ),
+            "quote": ParagraphStyle(
+                "BookQuote",
+                fontName=self.body_font,
+                fontSize=11,
+                leading=18,
+                alignment=TA_LEFT,
+                leftIndent=16,
+                textColor=HexColor("#444444"),
+            ),
+            "code": ParagraphStyle(
+                "BookCode",
+                fontName=self.body_font,
+                fontSize=9,
+                leading=13,
+                alignment=TA_LEFT,
+                leftIndent=12,
+                firstLineIndent=0,
             ),
             "title": ParagraphStyle(
                 "BookTitle",
@@ -167,6 +229,49 @@ class PDFGenerator:
     def add_page_break(self):
         self.elements.append(PageBreak())
         return self
+
+    def add_markdown(self, markdown: str, chapter_title: str = None):
+        if chapter_title:
+            self.add_heading1(chapter_title)
+        blocks = parse_markdown(markdown)
+        if chapter_title:
+            blocks = drop_duplicate_heading(blocks, chapter_title)
+        for block in blocks:
+            self._render_block(block)
+        return self
+
+    def _render_block(self, block):
+        if block.kind == "heading":
+            level = min(block.level, 3)
+            style_name = {1: "h1", 2: "h2", 3: "h3"}[level]
+            self.elements.append(Paragraph(inline_to_pdf(block.text), self.styles[style_name]))
+            self.elements.append(Spacer(1, 6))
+            if level <= 2:
+                self.toc_entries.append((level - 1 if level > 1 else 1, block.text))
+            return
+        if block.kind == "paragraph":
+            self.elements.append(Paragraph(inline_to_pdf(block.text), self.styles["body"]))
+            self.elements.append(Spacer(1, 8))
+            return
+        if block.kind == "list":
+            for index, item in enumerate(block.items, start=1):
+                prefix = f"{index}. " if block.ordered else "• "
+                self.elements.append(
+                    Paragraph(prefix + inline_to_pdf(item), self.styles["list"])
+                )
+            self.elements.append(Spacer(1, 6))
+            return
+        if block.kind == "quote":
+            self.elements.append(Paragraph(inline_to_pdf(block.text), self.styles["quote"]))
+            self.elements.append(Spacer(1, 8))
+            return
+        if block.kind == "code":
+            self.elements.append(Preformatted(block.text or "", self.styles["code"]))
+            self.elements.append(Spacer(1, 8))
+            return
+        if block.kind == "hr":
+            self.elements.append(HRFlowable(width="100%", thickness=0.5, color=HexColor("#999999")))
+            self.elements.append(Spacer(1, 8))
 
     def save(self, filename: str = None):
         if filename is None:

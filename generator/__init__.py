@@ -90,16 +90,20 @@ class BookGenerator:
 
     def save_word(self, filename: str = None):
         wg = WordGenerator(self.config)
-        for chapter in self.chapters:
-            if chapter["content"]:
-                wg.add_heading1(chapter["title"]).add_paragraph(chapter["content"])
+        populated = [chapter for chapter in self.chapters if chapter["content"]]
+        for index, chapter in enumerate(populated):
+            wg.add_markdown(chapter["content"], chapter_title=chapter["title"])
+            if index < len(populated) - 1:
+                wg.add_page_break()
         return wg.save(filename)
 
     def save_pdf(self, filename: str = None):
         pg = PDFGenerator(self.config)
-        for chapter in self.chapters:
-            if chapter["content"]:
-                pg.add_heading1(chapter["title"]).add_paragraph(chapter["content"])
+        populated = [chapter for chapter in self.chapters if chapter["content"]]
+        for index, chapter in enumerate(populated):
+            pg.add_markdown(chapter["content"], chapter_title=chapter["title"])
+            if index < len(populated) - 1:
+                pg.add_page_break()
         return pg.save(filename)
 
     def generate(self):

@@ -6,6 +6,11 @@ def test_parse_chapters():
     assert args.chapters == ["操作系统", "计算机网络"]
 
 
+def test_parse_limit():
+    args = parse_args(["--limit", "1"])
+    assert args.limit == 1
+
+
 def test_main_without_chapters(tmp_path, caplog):
     config_file = tmp_path / "config.yaml"
     config_file.write_text(

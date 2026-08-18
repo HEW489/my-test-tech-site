@@ -18,10 +18,22 @@ output:
   directory: ./output
 
 book:
-  title: "软考教材"
+  title: "软考软件设计师教材"
   author: "AI Generated"
   version: "1.0.0"
-  chapters: []
+  chapters:
+    - 计算机系统基础知识
+    - 操作系统
+    - 数据库系统
+    - 计算机网络
+    - 程序设计语言与语言处理程序
+    - 数据结构与算法
+    - 软件工程
+    - 面向对象技术
+    - 系统开发和运行维护
+    - 信息安全
+    - 标准化与知识产权
+    - 多媒体基础
 
 checkpoint:
   enabled: true
